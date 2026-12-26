@@ -628,3 +628,68 @@ describe("SMTP failure does not crash the API", () => {
     }
   });
 });
+
+describe("email verification codes", () => {
+  async function pendingUser(code: string) {
+    const suffix = randomUUID().slice(0, 8);
+    const email = `otp-${suffix}@example.test`;
+    const user = await seedUser(`otp-${suffix}`, email);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { isverified: false },
+    });
+    await prisma.otp.create({
+      data: {
+        userId: user.id,
+        phone: email,
+        otpHash: code,
+        salt: "",
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    return { id: user.id as string, email };
+  }
+
+  const verify = (email: string, otp: string) =>
+    api("POST", "/api/v1/auth/verify-otp", { body: { email, otp } });
+
+  const isVerified = async (id: string) =>
+    (await prisma.user.findUnique({ where: { id } })).isverified;
+
+  it("lets one of several concurrent submissions consume a code", async () => {
+    const user = await pendingUser("482913");
+    const results = await Promise.all(
+      [1, 2, 3, 4].map(() => verify(user.email, "482913")),
+    );
+    assert.equal(results.filter((r) => r.status === 200).length, 1);
+    assert.equal(await isVerified(user.id), true);
+  });
+
+  it("retires a code after five wrong guesses", async () => {
+    const user = await pendingUser("482913");
+    await prisma.otp.updateMany({
+      where: { userId: user.id },
+      data: { attempts: 4 },
+    });
+    assert.equal((await verify(user.email, "000000")).status, 400);
+    assert.equal((await verify(user.email, "482913")).status, 400);
+    assert.equal(await isVerified(user.id), false);
+  });
+
+  it("does not report success when the verification cannot be saved", async () => {
+    const user = await pendingUser("482913");
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION reject_verify() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'injected failure'; END $$ LANGUAGE plpgsql`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER reject_verify BEFORE UPDATE ON "User" FOR EACH ROW EXECUTE FUNCTION reject_verify()`,
+    );
+    try {
+      assert.equal((await verify(user.email, "482913")).status, 500);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER reject_verify ON "User"`);
+    }
+    assert.equal(await isVerified(user.id), false);
+    assert.equal((await verify(user.email, "482913")).status, 200);
+  });
+});
