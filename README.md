@@ -1,10 +1,12 @@
 # MedLedger
 
+*(Built for a hackathon and not maintained well enough.)*
+
 MedLedger tracks pharmacy stock by batch, records each stock movement, and connects stores with suppliers. Expired batches are not sold. This is a college project.
 
 Checkout is allowed for `STORE_OWNER`, `MANAGER`, and `STAFF`. `READ_ONLY` receives HTTP 403.
 
-The web client is live at [https://medledger-client.vercel.app](https://medledger-client.vercel.app). Sign-in needs a public Express API URL; until one is configured, the client shows a setup screen.
+Sign-in needs a public Express API URL; until one is configured, the client shows a setup screen.
 
 ## Run locally
 
@@ -104,7 +106,7 @@ On that host, set at least:
 | `FRONTEND_ORIGINS` | Optional comma-separated extra client origins |
 | `BACKEND_URL` | Public API origin |
 
-Also set SMTP, Google, PayU, Turnstile, and cron secrets when those features are used. See `backend/.env.example`. Set `FRONTEND_URL` to `https://medledger-client.vercel.app` and allow that origin in CORS.
+Also set SMTP, Google, PayU, Turnstile, and cron secrets when those features are used. See `backend/.env.example`. Set `FRONTEND_URL` to your client URL and allow that origin in CORS.
 
 If a Vercel project is pointed at `backend/`, the handler returns HTTP 503 and asks for a persistent API host.
 
