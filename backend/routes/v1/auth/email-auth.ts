@@ -185,6 +185,8 @@ const verifyLimiter = rateLimiter({
     req.body?.email ? String(req.body.email).toLowerCase() : (req.ip ?? null),
 });
 
+const MAX_OTP_ATTEMPTS = 5;
+
 /* Helpers - OTP model interaction
  - We store email OTPs in Otp.phone deterministically encrypted so lookups work.
  - otpHash is stored via crypto$.encryptCell (symmetric) so we can decrypt and compare.
@@ -788,16 +790,23 @@ router.post(
         storedOtpPlain = otpRow.otpHash;
       }
 
+      // Spend an attempt before comparing, so parallel guesses share one budget.
+      const attempt = await prisma.otp.updateMany({
+        where: {
+          id: otpRow.id,
+          used: false,
+          attempts: { lt: MAX_OTP_ATTEMPTS },
+        },
+        data: { attempts: { increment: 1 } },
+      });
+      if (attempt.count !== 1)
+        return sendError(
+          res,
+          "That code can no longer be used. Please request a new one.",
+          400,
+        );
+
       if (storedOtpPlain !== otp) {
-        // increment attempts for audit
-        try {
-          await prisma.otp.update({
-            where: { id: otpRow.id },
-            data: { attempts: otpRow.attempts + 1 },
-          });
-        } catch (_e) {
-          /* ignore */
-        }
         return sendError(
           res,
           "That code doesn't look right. Please try again.",
@@ -805,32 +814,35 @@ router.post(
         );
       }
 
-      // mark OTP as used and set user's isverified = true
+      // Consume the code and verify the user together; succeed only if both persist.
+      let consumed = false;
       try {
-        await prisma.$transaction(
+        consumed = await prisma.$transaction(
           async (tx) => {
-            await tx.otp.update({
-              where: { id: otpRow.id },
+            const claim = await tx.otp.updateMany({
+              where: { id: otpRow.id, used: false },
               data: { used: true },
             });
+            if (claim.count !== 1) return false;
             // update user verification - prefer userId from otp row if present
             await tx.user.update({
               where: { id: otpRow.userId ?? user.id },
               data: { isverified: true },
             });
+            return true;
           },
           { timeout: 45000 },
         );
       } catch (pErr: any) {
         console.error("Prisma mark OTP used / verify user error:", pErr);
-        // if transaction failed, still respond success but warn
-        return sendSuccess(
+        return sendError(
           res,
-          "OTP verified (state warning: failed to persist used status)",
-          null,
-          200,
+          "We couldn't verify your email just now. Please try again.",
+          500,
         );
       }
+      if (!consumed)
+        return sendError(res, "That code has already been used.", 400);
 
       // Fire notification asynchronously
       // Notification removed to prevent broadcast vulnerability (user not yet authenticated specifically)
