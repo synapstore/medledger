@@ -68,11 +68,11 @@ router.post("/storeowner-dispatch", async (req, res) => {
     if (!validationResult.success) {
       console.warn(
         `[${requestId}] Validation Failed:`,
-        validationResult.error.errors,
+        validationResult.error.issues,
       );
       return res.status(400).json({
         error: "validation failed",
-        details: validationResult.error.errors,
+        details: validationResult.error.issues,
       });
     }
 
@@ -203,11 +203,11 @@ router.post("/supplier-delivery-failed", async (req, res) => {
     if (!validationResult.success) {
       console.warn(
         `[${requestId}] Validation Failed:`,
-        validationResult.error.errors,
+        validationResult.error.issues,
       );
       return res.status(400).json({
         error: "validation failed",
-        details: validationResult.error.errors,
+        details: validationResult.error.issues,
       });
     }
 
@@ -348,11 +348,11 @@ router.post("/send", async (req, res) => {
     if (!validationResult.success) {
       console.warn(
         `[${requestId}] Validation Failed:`,
-        validationResult.error.errors,
+        validationResult.error.issues,
       );
       return res.status(400).json({
         error: "validation failed",
-        details: validationResult.error.errors,
+        details: validationResult.error.issues,
       });
     }
 
