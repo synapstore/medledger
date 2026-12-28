@@ -27,7 +27,7 @@
     "@types/node": "^24.10.1",
     "@types/nodemailer": "^8.0.2",
     "concurrently": "^9.2.1",
-    "nodemon": "^3.1.4",
+    "nodemon": "^3.1.14",
     "prisma": "7.10.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
