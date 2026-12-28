@@ -1,7 +1,5 @@
 # MedLedger
 
-*(Built for a hackathon and not maintained well enough.)*
-
 MedLedger tracks pharmacy stock by batch, records each stock movement, and connects stores with suppliers. Expired batches are not sold. This is a college project.
 
 Checkout is allowed for `STORE_OWNER`, `MANAGER`, and `STAFF`. `READ_ONLY` receives HTTP 403.
@@ -112,14 +110,22 @@ If a Vercel project is pointed at `backend/`, the handler returns HTTP 503 and a
 
 ## Test
 
-From `backend/`, with a local database and `DATABASE_URL` set:
+The backend tests need a local, empty PostgreSQL database (Redis is not required). From `backend/`, with the variables below set (these are the throwaway values CI uses):
 
 ```bash
+export DATABASE_URL=postgresql://medledger:medledger@127.0.0.1:5432/medledger_test
+export JWT_SECRET=local-test-secret
+export DATA_KEY_B64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+export NODE_ENV=test MAIL_STUB=1
+export FRONTEND_URL=http://localhost:5173 BACKEND_URL=http://localhost:3000
 npm ci
 npx prisma generate
 npx prisma migrate deploy
+npm run build
 npm test
 ```
+
+`DATABASE_URL` must be set before `npm ci`, because its `postinstall` step runs `prisma generate`.
 
 From `client/`:
 
